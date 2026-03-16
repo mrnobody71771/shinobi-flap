@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Shinobi Flap</title>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; touch-action:manipulation; }
+
+  body {
+    background: #0a0a0f;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Nunito', sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #gameWrapper {
+    position: relative;
+    width: 390px;
+    max-width: 100vw;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    border: 3px solid #ff6b00;
+    box-shadow: 0 0 40px rgba(255,107,0,0.4), 0 0 80px rgba(255,107,0,0.15);
+  }
+
+  /* ── Screens ── */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(8,6,18,0.92);
+    z-index: 10;
+    padding: 20px;
+  }
+
+  .screen.hidden { display: none; }
+
+  .game-title {
+    font-family: 'Bangers', cursive;
+    font-size: 52px;
+    letter-spacing: 3px;
+    color: #fff;
+    text-shadow: 0 0 20px #ff6b00, 3px 3px 0 #cc4400;
+    margin-bottom: 4px;
+    line-height: 1;
+  }
+
+  .game-sub {
+    font-size: 13px;
+    color: #ff6b00;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 28px;
+    font-weight: 700;
+  }
+
+  /* Character select */
+  .char-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    width: 100%;
+    margin-bottom: 20px;
+  }
+
+  .char-card {
+    background: rgba(255,255,255,0.05);
+    border: 2px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    padding: 10px 6px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+  }
+
+  .char-card:hover { border-color: #ff6b00; background: rgba(255,107,0,0.1); transform: translateY(-2px); }
+  .char-card.selected { border-color: #ff6b00; background: rgba(255,107,0,0.2); box-shadow: 0 0 12px rgba(255,107,0,0.4); }
+
+  .char-emoji { font-size: 28px; line-height: 1; margin-bottom: 4px; }
+  .char-name { font-size: 10px; font-weight: 800; color: #fff; letter-spacing: 0.5px; }
+  .char-ability { font-size: 8px; color: #ff6b00; margin-top: 2px; font-weight: 700; }
+
+  .start-btn {
+    font-family: 'Bangers', cursive;
+    font-size: 28px;
+    letter-spacing: 2px;
+    padding: 14px 48px;
+    background: linear-gradient(135deg, #ff6b00, #ff3300);
+    border: none;
+    color: white;
+    cursor: pointer;
+    border-radius: 6px;
+    box-shadow: 0 4px 20px rgba(255,107,0,0.5);
+    transition: all 0.15s;
+    text-shadow: 1px 1px 0 rgba(0,0,0,0.3);
+  }
+
+  .start-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(255,107,0,0.6); }
+  .start-btn:active { transform: translateY(0); }
+
+  /* Game over screen */
+  #gameOverScreen .game-title { font-size: 44px; color: #ff3333; text-shadow: 0 0 20px #ff0000, 3px 3px 0 #880000; }
+
+  .score-display {
+    font-family: 'Bangers', cursive;
+    font-size: 64px;
+    color: #fff;
+    letter-spacing: 2px;
+    line-height: 1;
+    margin: 12px 0 4px;
+    text-shadow: 3px 3px 0 #ff6b00;
+  }
+
+  .best-score {
+    font-size: 14px;
+    color: #ffcc00;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+  }
+
+  .btn-row { display: flex; gap: 12px; }
+
+  .sec-btn {
+    font-family: 'Bangers', cursive;
+    font-size: 20px;
+    letter-spacing: 1px;
+    padding: 12px 28px;
+    background: rgba(255,255,255,0.1);
+    border: 2px solid rgba(255,255,255,0.3);
+    color: white;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.15s;
+  }
+
+  .sec-btn:hover { background: rgba(255,255,255,0.2); border-color: white; }
+
+  /* HUD */
+  #hud {
+    position: absolute;
+    top: 12px;
+    left: 0; right: 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 16px;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .hud-score {
+    font-family: 'Bangers', cursive;
+    font-size: 36px;
+    color: white;
+    text-shadow: 2px 2px 0 rgba(0,0,0,0.5), 0 0 12px rgba(255,107,0,0.6);
+    letter-spacing: 1px;
+  }
+
+  .hud-best {
+    font-family: 'Bangers', cursive;
+    font-size: 18px;
+    color: #ffcc00;
+    text-shadow: 1px 1px 0 rgba(0,0,0,0.5);
+    letter-spacing: 1px;
+    opacity: 0.8;
+  }
+
+  /* Tap hint */
+  .tap-hint {
+    position: absolute;
+    bottom: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 13px;
+    font-weight: 800;
+    color: rgba(255,255,255,0.6);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    animation: pulse 1.2s infinite;
+    pointer-events: none;
+    z-index: 5;
+    white-space: nowrap;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:0.4} 50%{opacity:1} }
+
+  /* ── Password Screen ── */
+  #passwordScreen {
+    position: fixed;
+    inset: 0;
+    background: #080610;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+    padding: 24px;
+    overflow: hidden;
+  }
+
+  #passwordScreen.gone {
+    animation: sharinganDismiss 0.8s ease forwards;
+    pointer-events: none;
+  }
+
+  @keyframes sharinganDismiss {
+    0% { opacity: 1; transform: scale(1); }
+    40% { opacity: 1; transform: scale(1.04); }
+    100% { opacity: 0; transform: scale(0.92); }
+  }
+
+  /* Sharingan eye SVG bg */
+  .sharingan-bg {
+    position: absolute;
+    width: 320px;
+    height: 320px;
+    opacity: 0.07;
+    animation: spinSlow 12s linear infinite;
+  }
+
+  @keyframes spinSlow { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+
+  .pw-title {
+    font-family: 'Bangers', cursive;
+    font-size: 48px;
+    letter-spacing: 4px;
+    color: #fff;
+    text-shadow: 0 0 30px #7b2ff7, 3px 3px 0 #3a0a6e;
+    margin-bottom: 2px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .pw-eye {
+    font-size: 52px;
+    margin-bottom: 8px;
+    position: relative;
+    z-index: 1;
+    animation: eyePulse 2s ease-in-out infinite;
+    filter: drop-shadow(0 0 16px #7b2ff7);
+  }
+
+  @keyframes eyePulse {
+    0%,100% { transform: scale(1); filter: drop-shadow(0 0 12px #7b2ff7); }
+    50% { transform: scale(1.08); filter: drop-shadow(0 0 28px #aa55ff); }
+  }
+
+  .pw-sub {
+    font-size: 11px;
+    color: #7b2ff7;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    font-weight: 800;
+    margin-bottom: 36px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .pw-input-wrap {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 280px;
+    margin-bottom: 14px;
+  }
+
+  .pw-input {
+    width: 100%;
+    font-family: 'Bangers', cursive;
+    font-size: 24px;
+    letter-spacing: 6px;
+    text-align: center;
+    padding: 14px 20px;
+    background: rgba(123,47,247,0.1);
+    border: 2px solid rgba(123,47,247,0.4);
+    color: #fff;
+    outline: none;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .pw-input:focus {
+    border-color: #7b2ff7;
+    background: rgba(123,47,247,0.2);
+    box-shadow: 0 0 24px rgba(123,47,247,0.4);
+  }
+
+  .pw-input.error {
+    border-color: #ff3333;
+    background: rgba(255,51,51,0.1);
+    animation: shake 0.4s ease;
+  }
+
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+
+  .pw-btn {
+    font-family: 'Bangers', cursive;
+    font-size: 24px;
+    letter-spacing: 2px;
+    padding: 13px 48px;
+    background: linear-gradient(135deg, #7b2ff7, #3a0a6e);
+    border: none;
+    color: white;
+    cursor: pointer;
+    box-shadow: 0 4px 24px rgba(123,47,247,0.5);
+    transition: all 0.15s;
+    position: relative;
+    z-index: 1;
+    text-shadow: 1px 1px 0 rgba(0,0,0,0.3);
+    width: 100%;
+    max-width: 280px;
+  }
+
+  .pw-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 32px rgba(123,47,247,0.7); }
+  .pw-btn:active { transform: translateY(0); }
+
+  .pw-error-msg {
+    font-family: 'Bangers', cursive;
+    font-size: 15px;
+    letter-spacing: 2px;
+    color: #ff4444;
+    margin-top: 12px;
+    height: 20px;
+    text-align: center;
+    position: relative;
+    z-index: 1;
+    text-shadow: 0 0 8px rgba(255,68,68,0.5);
+  }
+
+  .pw-attempts {
+    font-family: 'Bangers', cursive;
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: rgba(123,47,247,0.5);
+    margin-top: 28px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Unlock flash */
+  .unlock-flash {
+    position: fixed;
+    inset: 0;
+    background: #7b2ff7;
+    z-index: 1000;
+    opacity: 0;
+    pointer-events: none;
+    animation: none;
+  }
+
+  .unlock-flash.active {
+    animation: flashOut 0.6s ease forwards;
+  }
+
+  @keyframes flashOut {
+    0% { opacity: 0.9; }
+    100% { opacity: 0; }
+  }
+</style>
+</head>
+<body>
+<!-- Unlock flash overlay -->
+<div class="unlock-flash" id="unlockFlash"></div>
+
+<!-- PASSWORD SCREEN -->
+<div id="passwordScreen">
+  <svg class="sharingan-bg" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="100" cy="100" r="90" stroke="#7b2ff7" stroke-width="3"/>
+    <circle cx="100" cy="100" r="60" stroke="#7b2ff7" stroke-width="2"/>
+    <circle cx="100" cy="100" r="30" fill="#7b2ff7"/>
+    <ellipse cx="100" cy="40" rx="10" ry="18" fill="#7b2ff7" transform="rotate(0 100 100)"/>
+    <ellipse cx="100" cy="40" rx="10" ry="18" fill="#7b2ff7" transform="rotate(120 100 100)"/>
+    <ellipse cx="100" cy="40" rx="10" ry="18" fill="#7b2ff7" transform="rotate(240 100 100)"/>
+    <circle cx="100" cy="100" r="12" fill="#080610"/>
+  </svg>
+  <div class="pw-eye">👁️</div>
+  <div class="pw-title">RESTRICTED</div>
+  <div class="pw-sub">Sharingan Access Required</div>
+  <div class="pw-input-wrap">
+    <input class="pw-input" id="pwInput" type="password" placeholder="ENTER CODE" maxlength="20"
+      autocomplete="off" autocorrect="off" spellcheck="false"
+      onkeydown="if(event.key==='Enter') checkPassword()"/>
+  </div>
+  <button class="pw-btn" onclick="checkPassword()">UNLOCK ⚡</button>
+  <div class="pw-error-msg" id="pwError"></div>
+  <div class="pw-attempts" id="pwAttempts">ATTEMPTS REMAINING: 5</div>
+</div>
+
+<div id="gameWrapper">
+  <canvas id="c" width="390" height="600"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-score" id="hudScore">0</div>
+    <div class="hud-best" id="hudBest">BEST: 0</div>
+  </div>
+
+  <div class="tap-hint hidden" id="tapHint">TAP / SPACE TO FLAP</div>
+
+  <!-- START SCREEN -->
+  <div class="screen" id="startScreen">
+    <div class="game-title">SHINOBI</div>
+    <div class="game-title" style="margin-top:-12px">FLAP</div>
+    <div class="game-sub">Choose your ninja</div>
+
+    <div class="char-grid" id="charGrid"></div>
+
+    <button class="start-btn" onclick="startGame()">START MISSION</button>
+    <div style="margin-top:12px;font-size:11px;color:rgba(255,255,255,0.3);letter-spacing:1px">TAP · CLICK · SPACE TO FLAP</div>
+  </div>
+
+  <!-- GAME OVER SCREEN -->
+  <div class="screen hidden" id="gameOverScreen">
+    <div class="game-title">DEFEATED</div>
+    <div style="font-size:13px;color:rgba(255,255,255,0.5);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px">Score</div>
+    <div class="score-display" id="finalScore">0</div>
+    <div class="best-score" id="bestScoreDisplay">BEST: 0</div>
+    <div class="btn-row">
+      <button class="start-btn" onclick="restartGame()">RETRY</button>
+      <button class="sec-btn" onclick="goHome()">MENU</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+// ── Characters ──
+const CHARS = [
+  { name:'Naruto', emoji:'🍥', color:'#ff8c00', trail:'#ffcc00', ability:'Shadow Clone', bg:['#1a1a2e','#16213e'] },
+  { name:'Sasuke', emoji:'⚡', color:'#7b2ff7', trail:'#aa55ff', ability:'Sharingan', bg:['#0d0d1a','#1a0d2e'] },
+  { name:'Sakura', emoji:'🌸', color:'#ff69b4', trail:'#ffaad4', ability:'Strength', bg:['#1a0d1a','#2e1a2e'] },
+  { name:'Kakashi', emoji:'📖', color:'#888', trail:'#ccc', ability:'Copy Ninja', bg:['#111','#222'] },
+  { name:'Rock Lee', emoji:'💥', color:'#2ecc71', trail:'#a8ff78', ability:'8 Gates', bg:['#0d1a0d','#1a2e1a'] },
+  { name:'Gaara', emoji:'🏜️', color:'#c8a84b', trail:'#e8c870', ability:'Sand Shield', bg:['#1a1208','#2e2010'] },
+  { name:'Hinata', emoji:'👁️', color:'#9b59b6', trail:'#d7a8ff', ability:'Byakugan', bg:['#150d1a','#2a1a35'] },
+  { name:'Itachi', emoji:'🦅', color:'#cc0000', trail:'#ff4444', ability:'Tsukuyomi', bg:['#1a0000','#2e0000'] },
+  { name:'Toji', emoji:'⚔️', color:'#e0e0e0', trail:'#ffffff', ability:'No Chakra', bg:['#0a0a0a','#1a1a1a'] },
+  { name:'Jiraiya', emoji:'🐸', color:'#ff4500', trail:'#ff8c00', ability:'Sage Mode', bg:['#1a0d00','#2e1800'] },
+  { name:'Minato', emoji:'🌀', color:'#4fc3f7', trail:'#81d4fa', ability:'Flash', bg:['#001a2e','#00243e'] },
+  { name:'Obito', emoji:'🌑', color:'#333', trail:'#666', ability:'Kamui', bg:['#080808','#141414'] },
+];
+
+let selectedChar = CHARS[0];
+let score = 0, best = parseInt(localStorage.getItem('shinobiFlap_best') || '0');
+let gameState = 'menu'; // menu, playing, dead
+let animId;
+
+// ── Game objects ──
+let bird, pipes, particles, stars, bgOffset;
+
+function initGame() {
+  bird = {
+    x: 90, y: H / 2,
+    vy: 0,
+    size: 22,
+    rotation: 0,
+    trail: [],
+    flashing: 0,
+    dead: false
+  };
+  pipes = [];
+  particles = [];
+  stars = Array.from({length:60}, () => ({
+    x: Math.random()*W, y: Math.random()*H,
+    r: Math.random()*1.5+0.3, speed: Math.random()*0.3+0.1,
+    opacity: Math.random()*0.6+0.2
+  }));
+  bgOffset = 0;
+  score = 0;
+  updateHUD();
+}
+
+// ── Physics ──
+const GRAVITY = 0.38;
+const FLAP = -7.5;
+const PIPE_W = 58;
+const PIPE_GAP = 155;
+const PIPE_SPEED = 2.4;
+let pipeTimer = 0;
+const PIPE_INTERVAL = 95;
+
+// ── Input ──
+function flap() {
+  if (gameState === 'playing' && !bird.dead) {
+    bird.vy = FLAP;
+    spawnFlapParticles();
+  }
+}
+
+document.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); flap(); } });
+canvas.addEventListener('click', flap);
+canvas.addEventListener('touchstart', e => { e.preventDefault(); flap(); }, {passive:false});
+
+// ── Particles ──
+function spawnFlapParticles() {
+  for (let i = 0; i < 6; i++) {
+    particles.push({
+      x: bird.x, y: bird.y + bird.size/2,
+      vx: (Math.random()-0.5)*3,
+      vy: Math.random()*2+1,
+      life: 1, decay: 0.06+Math.random()*0.04,
+      size: Math.random()*5+2,
+      color: selectedChar.trail
+    });
+  }
+}
+
+function spawnDeathParticles() {
+  for (let i = 0; i < 30; i++) {
+    const angle = (i/30)*Math.PI*2;
+    particles.push({
+      x: bird.x, y: bird.y,
+      vx: Math.cos(angle)*(Math.random()*5+2),
+      vy: Math.sin(angle)*(Math.random()*5+2),
+      life: 1, decay: 0.025+Math.random()*0.02,
+      size: Math.random()*8+3,
+      color: selectedChar.color
+    });
+  }
+}
+
+// ── Pipe generation ──
+function spawnPipe() {
+  const gapY = 120 + Math.random() * (H - 240 - PIPE_GAP);
+  pipes.push({
+    x: W + PIPE_W,
+    gapTop: gapY,
+    gapBot: gapY + PIPE_GAP,
+    passed: false,
+    color: selectedChar.color
+  });
+}
+
+// ── Collision ──
+function checkCollision() {
+  if (bird.y - bird.size/2 < 0 || bird.y + bird.size/2 > H - 40) return true;
+  for (const p of pipes) {
+    const bx = bird.x, by = bird.y, br = bird.size/2 - 4;
+    if (bx + br > p.x + 6 && bx - br < p.x + PIPE_W - 6) {
+      if (by - br < p.gapTop || by + br > p.gapBot) return true;
+    }
+  }
+  return false;
+}
+
+// ── Draw helpers ──
+function drawBg() {
+  const [c1, c2] = selectedChar.bg;
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, c1);
+  grad.addColorStop(1, c2);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars
+  stars.forEach(s => {
+    s.x -= s.speed;
+    if (s.x < 0) { s.x = W; s.y = Math.random()*H; }
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(255,255,255,${s.opacity})`;
+    ctx.fill();
+  });
+
+  // Ground
+  ctx.fillStyle = '#1a1208';
+  ctx.fillRect(0, H-40, W, 40);
+  ctx.fillStyle = '#2a2010';
+  ctx.fillRect(0, H-40, W, 5);
+
+  // Ground tiles
+  bgOffset = (bgOffset + PIPE_SPEED) % 40;
+  ctx.fillStyle = '#332816';
+  for (let x = -bgOffset; x < W; x += 40) {
+    ctx.fillRect(x, H-38, 38, 3);
+  }
+}
+
+function drawPipe(p) {
+  const grad1 = ctx.createLinearGradient(p.x, 0, p.x + PIPE_W, 0);
+  grad1.addColorStop(0, shadeColor(selectedChar.color, -40));
+  grad1.addColorStop(0.4, selectedChar.color);
+  grad1.addColorStop(1, shadeColor(selectedChar.color, -60));
+
+  // Top pipe
+  ctx.fillStyle = grad1;
+  ctx.fillRect(p.x, 0, PIPE_W, p.gapTop);
+  ctx.fillStyle = shadeColor(selectedChar.color, 20);
+  ctx.fillRect(p.x - 5, p.gapTop - 22, PIPE_W + 10, 22);
+
+  // Bottom pipe
+  ctx.fillStyle = grad1;
+  ctx.fillRect(p.x, p.gapBot, PIPE_W, H - p.gapBot);
+  ctx.fillStyle = shadeColor(selectedChar.color, 20);
+  ctx.fillRect(p.x - 5, p.gapBot, PIPE_W + 10, 22);
+
+  // Shine
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillRect(p.x + 5, 0, 8, p.gapTop);
+  ctx.fillRect(p.x + 5, p.gapBot, 8, H - p.gapBot);
+}
+
+function drawBird() {
+  // Trail
+  bird.trail.push({x: bird.x, y: bird.y, life: 1});
+  if (bird.trail.length > 12) bird.trail.shift();
+  bird.trail.forEach((t, i) => {
+    const a = (i / bird.trail.length) * 0.4;
+    const r = bird.size * 0.4 * (i / bird.trail.length);
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, r, 0, Math.PI*2);
+    ctx.fillStyle = selectedChar.trail + Math.floor(a*255).toString(16).padStart(2,'0');
+    ctx.fill();
+  });
+
+  // Glow
+  const glow = ctx.createRadialGradient(bird.x, bird.y, 0, bird.x, bird.y, bird.size*1.8);
+  glow.addColorStop(0, selectedChar.color + '66');
+  glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(bird.x, bird.y, bird.size*1.8, 0, Math.PI*2);
+  ctx.fill();
+
+  // Body
+  ctx.save();
+  ctx.translate(bird.x, bird.y);
+  ctx.rotate(bird.rotation);
+
+  // Flash on death
+  if (bird.flashing > 0 && Math.floor(bird.flashing/3) % 2 === 0) {
+    ctx.globalAlpha = 0.3;
+  }
+
+  ctx.font = `${bird.size*2}px serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(selectedChar.emoji, 0, 0);
+  ctx.restore();
+}
+
+function drawParticles() {
+  particles.forEach((p, i) => {
+    p.x += p.vx; p.y += p.vy;
+    p.vy += 0.1;
+    p.life -= p.decay;
+    if (p.life <= 0) { particles.splice(i, 1); return; }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI*2);
+    ctx.fillStyle = p.color + Math.floor(p.life*255).toString(16).padStart(2,'0');
+    ctx.fill();
+  });
+}
+
+function drawScore() {
+  ctx.font = `bold 44px Bangers`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillText(score, W/2+2, 62);
+  ctx.fillStyle = 'white';
+  ctx.fillText(score, W/2, 60);
+}
+
+function shadeColor(hex, amt) {
+  let r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  r = Math.max(0,Math.min(255,r+amt));
+  g = Math.max(0,Math.min(255,g+amt));
+  b = Math.max(0,Math.min(255,b+amt));
+  return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+// ── Game loop ──
+function loop() {
+  ctx.clearRect(0, 0, W, H);
+  drawBg();
+
+  if (gameState === 'playing') {
+    if (!bird.dead) {
+      // Physics
+      bird.vy += GRAVITY;
+      bird.y += bird.vy;
+      bird.rotation = Math.min(Math.max(bird.vy * 0.06, -0.5), 1.2);
+
+      // Pipes
+      pipeTimer++;
+      if (pipeTimer >= PIPE_INTERVAL) { spawnPipe(); pipeTimer = 0; }
+
+      pipes.forEach(p => {
+        p.x -= PIPE_SPEED;
+        if (!p.passed && p.x + PIPE_W < bird.x) {
+          p.passed = true;
+          score++;
+          updateHUD();
+        }
+      });
+      pipes = pipes.filter(p => p.x + PIPE_W > -10);
+
+      // Collision
+      if (checkCollision()) {
+        bird.dead = true;
+        bird.vy = -5;
+        spawnDeathParticles();
+        if (score > best) {
+          best = score;
+          localStorage.setItem('shinobiFlap_best', best);
+        }
+        setTimeout(showGameOver, 900);
+      }
+    } else {
+      bird.vy += GRAVITY * 0.7;
+      bird.y += bird.vy;
+      bird.rotation += 0.12;
+      bird.flashing++;
+    }
+
+    pipes.forEach(drawPipe);
+    drawParticles();
+    drawBird();
+    drawScore();
+  }
+
+  animId = requestAnimationFrame(loop);
+}
+
+// ── HUD ──
+function updateHUD() {
+  document.getElementById('hudScore').textContent = score;
+  document.getElementById('hudBest').textContent = 'BEST: ' + best;
+}
+
+// ── Screens ──
+function buildCharGrid() {
+  const grid = document.getElementById('charGrid');
+  grid.innerHTML = '';
+  CHARS.forEach((c, i) => {
+    const card = document.createElement('div');
+    card.className = 'char-card' + (i===0?' selected':'');
+    card.innerHTML = `<div class="char-emoji">${c.emoji}</div><div class="char-name">${c.name}</div><div class="char-ability">${c.ability}</div>`;
+    card.onclick = () => {
+      document.querySelectorAll('.char-card').forEach(x=>x.classList.remove('selected'));
+      card.classList.add('selected');
+      selectedChar = c;
+    };
+    grid.appendChild(card);
+  });
+}
+
+function startGame() {
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('tapHint').classList.remove('hidden');
+  setTimeout(() => document.getElementById('tapHint').classList.add('hidden'), 3000);
+
+  gameState = 'playing';
+  initGame();
+  if (animId) cancelAnimationFrame(animId);
+  loop();
+}
+
+function showGameOver() {
+  document.getElementById('gameOverScreen').classList.remove('hidden');
+  document.getElementById('finalScore').textContent = score;
+  const best2 = parseInt(localStorage.getItem('shinobiFlap_best')||'0');
+  document.getElementById('bestScoreDisplay').textContent = 'BEST: ' + best2 + (score >= best2 && score > 0 ? ' 🏆 NEW RECORD!' : '');
+}
+
+function restartGame() {
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  gameState = 'playing';
+  initGame();
+}
+
+function goHome() {
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  document.getElementById('startScreen').classList.remove('hidden');
+  document.getElementById('hud').classList.add('hidden');
+  gameState = 'menu';
+  cancelAnimationFrame(animId);
+  // Draw static bg on canvas
+  const [c1,c2] = selectedChar.bg;
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,c1); g.addColorStop(1,c2);
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+}
+
+// ── Password System ──
+const CORRECT_PW = 'sasuke';
+let pwAttempts = 5;
+let pwLocked = false;
+
+function checkPassword() {
+  if (pwLocked) return;
+  const input = document.getElementById('pwInput');
+  const val = input.value.trim().toLowerCase();
+  const errEl = document.getElementById('pwError');
+  const attEl = document.getElementById('pwAttempts');
+
+  if (val === CORRECT_PW) {
+    // Correct — flash and dismiss
+    input.style.borderColor = '#2ecc71';
+    input.style.boxShadow = '0 0 24px rgba(46,204,113,0.6)';
+    errEl.style.color = '#2ecc71';
+    errEl.textContent = '⚡ ACCESS GRANTED — WELCOME BACK, UCHIHA';
+
+    const flash = document.getElementById('unlockFlash');
+    flash.classList.add('active');
+
+    setTimeout(() => {
+      document.getElementById('passwordScreen').classList.add('gone');
+      setTimeout(() => {
+        document.getElementById('passwordScreen').style.display = 'none';
+      }, 800);
+    }, 300);
+
+  } else {
+    // Wrong
+    pwAttempts--;
+    input.value = '';
+    input.classList.add('error');
+    setTimeout(() => input.classList.remove('error'), 500);
+
+    if (pwAttempts <= 0) {
+      pwLocked = true;
+      errEl.textContent = '🔴 TOO MANY ATTEMPTS. LOCKED.';
+      attEl.textContent = 'LOCKED OUT';
+      input.disabled = true;
+      document.querySelector('.pw-btn').disabled = true;
+      document.querySelector('.pw-btn').style.opacity = '0.3';
+      // Auto unlock after 30s
+      setTimeout(() => {
+        pwLocked = false;
+        pwAttempts = 3;
+        input.disabled = false;
+        document.querySelector('.pw-btn').disabled = false;
+        document.querySelector('.pw-btn').style.opacity = '1';
+        errEl.textContent = '';
+        attEl.textContent = 'ATTEMPTS REMAINING: 3';
+      }, 30000);
+    } else {
+      const taunts = [
+        'WRONG. YOU ARE NOT SASUKE.',
+        'INCORRECT. THE SHARINGAN SEES ALL.',
+        'DENIED. CHIDORI WILL NOT GUIDE YOU.',
+        'FAILURE. YOUR CHAKRA IS WEAK.',
+        'LAST CHANCE. DO NOT TEST ME.',
+      ];
+      errEl.textContent = taunts[5 - pwAttempts - 1] || 'INCORRECT PASSWORD.';
+      attEl.textContent = `ATTEMPTS REMAINING: ${pwAttempts}`;
+    }
+  }
+}
+
+// ── Boot ──
+buildCharGrid();
+// Draw initial bg
+ctx.fillStyle = '#0a0a14'; ctx.fillRect(0,0,W,H);
+updateHUD();
+</script>
+</body>
+</html>
